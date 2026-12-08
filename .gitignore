@@ -1,0 +1,25 @@
+# Node.js
+node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Local configuration
+.env
+.env.*
+!.env.example
+backend/.env
+frontend/.env
+
+# Operating system files
+.DS_Store
+Thumbs.db
