@@ -1,5 +1,10 @@
 import Dashboard from "./pages/Dashboard";
+import { LocaleProvider } from "./i18n";
 
 export default function App() {
-  return <Dashboard />;
+  return (
+    <LocaleProvider>
+      <Dashboard />
+    </LocaleProvider>
+  );
 }

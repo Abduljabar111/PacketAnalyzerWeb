@@ -12,6 +12,8 @@ venv/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+backend/build/
+backend/dist/
 
 # Local configuration
 .env
@@ -19,6 +21,11 @@ venv/
 !.env.example
 backend/.env
 frontend/.env
+
+# Tauri desktop build outputs
+frontend/src-tauri/target/
+frontend/src-tauri/gen/
+frontend/src-tauri/binaries/packet-analyzer-api.exe
 
 # Operating system files
 .DS_Store

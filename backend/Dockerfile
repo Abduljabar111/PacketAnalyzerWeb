@@ -1,11 +1,24 @@
+FROM node:20-alpine AS frontend-build
+
+WORKDIR /src/frontend
+
+COPY frontend/package*.json ./
+RUN npm ci
+
+COPY frontend/ ./
+RUN npm run build
+
 FROM python:3.12-slim
 
 WORKDIR /app
 
-COPY requirements.txt .
+COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app ./app
+COPY backend/app ./app
+COPY --from=frontend-build /src/frontend/dist ./frontend/dist
+
+ENV FRONTEND_DIST=/app/frontend/dist
 
 EXPOSE 8000
 

@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import { useLocale } from "../i18n";
 
 export interface MinuteBucket {
   label: string;
@@ -18,6 +19,7 @@ const protocolColors: Record<string, string> = {
 };
 
 export function TrafficCharts({ minuteBuckets, protocolCounts }: TrafficChartsProps) {
+  const { t } = useLocale();
   const entries = Object.entries(protocolCounts).filter(([, count]) => count > 0);
   const total = entries.reduce((sum, [, count]) => sum + count, 0);
   let offset = 0;
@@ -33,13 +35,13 @@ export function TrafficCharts({ minuteBuckets, protocolCounts }: TrafficChartsPr
   const maxCount = Math.max(1, ...minuteBuckets.map((bucket) => bucket.count));
 
   return (
-    <section className="grid gap-4 lg:grid-cols-2" aria-label="Traffic charts">
+    <section className="grid gap-4 lg:grid-cols-2" aria-label={t("protocolDistribution")}>
       <article className="panel-card">
         <div className="mb-5">
-          <h2 className="text-sm font-semibold text-white">Packets per minute</h2>
-          <p className="mt-1 text-xs text-slate-500">Recent 10-minute traffic · latest 500 packets</p>
+          <h2 className="text-sm font-semibold text-white">{t("packetsPerMinute")}</h2>
+          <p className="mt-1 text-xs text-slate-500">{t("recentTenMinutes")}</p>
         </div>
-        <svg className="h-48 w-full" viewBox="0 0 600 200" role="img" aria-label="Bar chart of packets per minute">
+        <svg className="h-48 w-full" viewBox="0 0 600 200" role="img" aria-label={t("packetsPerMinute")}>
           {[0, 1, 2, 3].map((line) => {
             const y = 20 + line * 48;
             return <line key={line} x1="30" x2="590" y1={y} y2={y} stroke="#1e293b" strokeDasharray="4 5" />;
@@ -69,26 +71,28 @@ export function TrafficCharts({ minuteBuckets, protocolCounts }: TrafficChartsPr
 
       <article className="panel-card">
         <div className="mb-5">
-          <h2 className="text-sm font-semibold text-white">Protocol distribution</h2>
-          <p className="mt-1 text-xs text-slate-500">Latest {total.toLocaleString()} retained packets</p>
+          <h2 className="text-sm font-semibold text-white">{t("protocolDistribution")}</h2>
+          <p className="mt-1 text-xs text-slate-500">
+            {t("retainedPacketCount").replace("{count}", total.toLocaleString())}
+          </p>
         </div>
         <div className="flex min-h-48 flex-wrap items-center justify-center gap-8">
           <div
             className="protocol-donut"
             style={{ background: `conic-gradient(${gradient})` } as CSSProperties}
             role="img"
-            aria-label={`Protocol distribution across ${total} packets`}
+            aria-label={`${t("protocolDistribution")} · ${total} ${t("packets").toLowerCase()}`}
           >
             <div className="protocol-donut-center">
               <span className="text-2xl font-semibold text-white">{total.toLocaleString()}</span>
-              <span className="mt-1 text-[10px] uppercase tracking-wider text-slate-500">Packets</span>
+              <span className="mt-1 text-[10px] uppercase tracking-wider text-slate-500">{t("packets")}</span>
             </div>
           </div>
           <ul className="space-y-3">
             {Object.entries(protocolColors).map(([protocol, color]) => (
               <li className="flex items-center gap-2 text-sm" key={protocol}>
                 <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: color }} />
-                <span className="w-12 text-slate-300">{protocol}</span>
+                <span className="w-12 text-slate-300">{protocol === "OTHER" ? t("other") : protocol}</span>
                 <span className="font-mono text-slate-500">{(protocolCounts[protocol] ?? 0).toLocaleString()}</span>
               </li>
             ))}

@@ -73,6 +73,34 @@ button {
   background: currentColor;
 }
 
+.device-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: 1px solid #334155;
+  border-radius: 9999px;
+  padding: 0.3rem 0.6rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.device-status-online {
+  border-color: rgb(16 185 129 / 30%);
+  background: rgb(16 185 129 / 8%);
+  color: #6ee7b7;
+}
+
+.device-status-offline {
+  background: #1e293b;
+  color: #94a3b8;
+}
+
+.device-status-unknown {
+  border-color: rgb(245 158 11 / 35%);
+  background: rgb(245 158 11 / 8%);
+  color: #fcd34d;
+}
+
 .status-connected .status-dot {
   box-shadow: 0 0 12px #34d399;
 }
@@ -264,4 +292,321 @@ button {
   color: #67e8f9;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.7rem;
+}
+
+[dir="rtl"] .text-left {
+  text-align: right;
+}
+
+[dir="rtl"] .text-right {
+  text-align: left;
+}
+
+[dir="rtl"] .inspector-panel {
+  border-right: 1px solid #1e293b;
+  border-left: 0;
+  box-shadow: 20px 0 60px rgb(0 0 0 / 35%);
+}
+
+[dir="rtl"] .inspector-panel {
+  animation-name: slide-in-rtl;
+}
+
+@keyframes slide-in-rtl {
+  from { transform: translateX(-1rem); opacity: 0.7; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+
+/* FINAL_LIGHT_THEME */
+
+.about-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(0 0 0 / 55%);
+  backdrop-filter: blur(4px);
+}
+
+.about-dialog {
+  width: min(100%, 30rem);
+  padding: 2rem;
+}
+
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.brand-icon {
+  width: 3.25rem;
+  height: 3.25rem;
+  flex: 0 0 auto;
+  border: 1px solid rgb(34 211 238 / 30%);
+  border-radius: 0.85rem;
+  object-fit: cover;
+  box-shadow: 0 8px 24px rgb(8 145 178 / 18%);
+}
+
+.about-logo {
+  display: block;
+  width: min(100%, 24rem);
+  height: auto;
+  margin: 0 auto 1.25rem;
+  border: 1px solid rgb(34 211 238 / 22%);
+  border-radius: 0.85rem;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 22%);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+[data-theme="light"] body,
+[data-theme="light"] .bg-slate-950 {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+[data-theme="light"] .panel-card,
+[data-theme="light"] .stat-card {
+  background: #ffffff;
+  border-color: #dbe3ed;
+  box-shadow: 0 4px 18px rgb(15 23 42 / 6%);
+}
+
+[data-theme="light"] [class*="bg-slate-900"],
+[data-theme="light"] [class*="bg-slate-950/"],
+[data-theme="light"] .protocol-donut-center,
+[data-theme="light"] .inspector-panel,
+[data-theme="light"] .inspector-field {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+}
+
+[data-theme="light"] [class*="bg-slate-800"],
+[data-theme="light"] [class*="bg-slate-700"] {
+  background-color: #e2e8f0;
+}
+
+[data-theme="light"] .text-white,
+[data-theme="light"] .text-slate-100,
+[data-theme="light"] .text-slate-200 {
+  color: #0f172a;
+}
+
+[data-theme="light"] .text-slate-300,
+[data-theme="light"] .text-slate-400,
+[data-theme="light"] .text-slate-500,
+[data-theme="light"] .text-slate-600,
+[data-theme="light"] .section-label,
+[data-theme="light"] .inspector-field dt {
+  color: #475569;
+}
+
+[data-theme="light"] .inspector-field dd {
+  color: #1e293b;
+}
+
+[data-theme="light"] [class*="border-slate-"] {
+  border-color: #cbd5e1;
+}
+
+[data-theme="light"] .toolbar-button,
+[data-theme="light"] .filter-button,
+[data-theme="light"] .action-button,
+[data-theme="light"] .close-button {
+  background: #ffffff;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+[data-theme="light"] .toolbar-button:hover:not(:disabled),
+[data-theme="light"] .filter-button:hover,
+[data-theme="light"] .action-button:hover,
+[data-theme="light"] .filter-button-active,
+[data-theme="light"] .toolbar-primary {
+  background: #cffafe;
+  border-color: #0891b2;
+  color: #155e75;
+}
+
+[data-theme="light"] .toolbar-danger {
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+[data-theme="light"] .toolbar-danger:hover:not(:disabled) {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+[data-theme="light"] .text-cyan-300,
+[data-theme="light"] .text-cyan-400,
+[data-theme="light"] .layer-chip {
+  color: #0e7490;
+}
+
+[data-theme="light"] .text-emerald-300,
+[data-theme="light"] .text-emerald-400,
+[data-theme="light"] .status-connected,
+[data-theme="light"] .device-status-online {
+  color: #047857;
+}
+
+[data-theme="light"] .text-amber-300,
+[data-theme="light"] .text-amber-400,
+[data-theme="light"] .status-reconnecting,
+[data-theme="light"] .device-status-unknown {
+  color: #92400e;
+}
+
+[data-theme="light"] .text-red-300,
+[data-theme="light"] .text-red-400 {
+  color: #b91c1c;
+}
+
+[data-theme="light"] .status-disconnected,
+[data-theme="light"] .device-status-offline {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+[data-theme="light"] input,
+[data-theme="light"] select {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
+[data-theme="light"] .status-pill,
+[data-theme="light"] .device-status {
+  border-color: #cbd5e1;
+}
+
+[data-theme="light"] .about-logo,
+[data-theme="light"] .brand-icon {
+  border-color: #cbd5e1;
+}
+
+
+/* Final device layout */
+
+.collapsible-summary {
+  cursor: pointer;
+  font-weight: 600;
+  line-height: 1.6;
+  padding-block: 0.25rem;
+}
+
+.collapsible-summary > span {
+  margin-inline-end: 0.5rem;
+}
+
+.collapsible-panel[open] > summary {
+  margin-bottom: 1rem;
+}
+
+.devices-table-scroll {
+  overflow: auto;
+  max-height: 65vh;
+}
+
+.devices-table {
+  text-align: start;
+}
+
+.devices-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #0f172a;
+  white-space: nowrap;
+  padding: 0.65rem 0.85rem;
+}
+
+.devices-table td {
+  padding: 0.5rem 0.85rem;
+  vertical-align: middle;
+}
+
+.devices-table td:nth-child(9) {
+  min-width: 150px;
+  max-width: 220px;
+  overflow-wrap: anywhere;
+}
+
+.devices-table td:nth-child(n+13) {
+  white-space: nowrap;
+}
+
+[data-theme="light"] .devices-table th {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+
+/* Final technical text contrast */
+
+[data-theme="light"] .text-sky-300,
+[data-theme="light"] .text-sky-400,
+[data-theme="light"] .text-cyan-200,
+[data-theme="light"] .text-cyan-300,
+[data-theme="light"] .text-cyan-400 {
+  color: #155e75;
+}
+
+[data-theme="light"] .text-slate-400,
+[data-theme="light"] .text-slate-500 {
+  color: #475569;
+}
+
+bdi[dir="ltr"] {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+
+/* Device recognition UI */
+.device-local-mac {
+  color: #94a3b8;
+  font-size: 0.7rem;
+  line-height: 1.35;
+}
+
+[data-theme="light"] .device-local-mac {
+  color: #475569;
+}
+
+[data-theme="light"] .device-category-badge {
+  color: #155e75;
+  background-color: #ecfeff;
+  border-color: #a5dce5;
+}
+
+[data-theme="light"] .device-network-row {
+  background-color: #fffbeb;
+}
+
+[data-theme="light"] .device-network-row:hover {
+  background-color: #fef3c7;
+}
+
+[data-theme="light"] .devices-table tbody tr {
+  border-color: #e2e8f0;
+}
+
+[data-theme="light"] .devices-table .text-cyan-200 {
+  color: #155e75;
+}
+
+[data-theme="light"] .devices-table .text-amber-200 {
+  color: #92400e;
+}
+
+[data-theme="light"] .devices-table .bg-amber-950\/40 {
+  background-color: #fef3c7;
 }

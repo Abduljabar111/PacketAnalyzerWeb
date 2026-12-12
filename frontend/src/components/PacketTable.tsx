@@ -1,4 +1,5 @@
 import type { PacketInfo } from "../services/websocket";
+import { useLocale } from "../i18n";
 
 interface PacketTableProps {
   packets: PacketInfo[];
@@ -8,17 +9,18 @@ interface PacketTableProps {
 }
 
 export function PacketTable({ packets, loading, onAnalyze, onDetails }: PacketTableProps) {
+  const { t } = useLocale();
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[920px] text-left text-sm">
         <thead className="bg-slate-950/60 text-xs uppercase tracking-wider text-slate-400">
           <tr>
-            <th className="px-5 py-4 font-medium">Source IP</th>
-            <th className="px-5 py-4 font-medium">Destination IP</th>
-            <th className="px-5 py-4 font-medium">Protocol</th>
-            <th className="px-5 py-4 font-medium">Size</th>
-            <th className="px-5 py-4 font-medium">Timestamp</th>
-            <th className="px-5 py-4 font-medium">Actions</th>
+            <th className="px-5 py-4 font-medium">{t("sourceIp")}</th>
+            <th className="px-5 py-4 font-medium">{t("destinationIp")}</th>
+            <th className="px-5 py-4 font-medium">{t("protocol")}</th>
+            <th className="px-5 py-4 font-medium">{t("size")}</th>
+            <th className="px-5 py-4 font-medium">{t("timestamp")}</th>
+            <th className="px-5 py-4 font-medium">{t("actions")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-800">
@@ -28,11 +30,11 @@ export function PacketTable({ packets, loading, onAnalyze, onDetails }: PacketTa
                 {loading ? (
                   <span className="inline-flex items-center gap-3 text-slate-400">
                     <span className="loading-spinner" />
-                    Waiting for captured packets...
+                    {t("waitingForPackets")}
                   </span>
                 ) : (
                   <span className="text-slate-500">
-                    No packets to display. Resume capture or wait for network traffic.
+                    {t("noPackets")}
                   </span>
                 )}
               </td>
@@ -61,10 +63,10 @@ export function PacketTable({ packets, loading, onAnalyze, onDetails }: PacketTa
                 <td className="whitespace-nowrap px-5 py-3">
                   <div className="flex gap-2">
                     <button className="action-button" onClick={() => onAnalyze(packet)} type="button">
-                      Analyze
+                      {t("analyze")}
                     </button>
                     <button className="action-button action-button-muted" onClick={() => onDetails(packet)} type="button">
-                      Details
+                      {t("details")}
                     </button>
                   </div>
                 </td>

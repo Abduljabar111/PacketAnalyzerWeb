@@ -2,12 +2,11 @@
 
 **A lightweight, metadata-only live packet dashboard.**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.0-22d3ee.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.1.0-22d3ee.svg)](CHANGELOG.md)
 
-PacketAnalyzerWeb captures IP traffic visible to a local Scapy process and streams packet metadata to a React dashboard over WebSockets. Inspect recent traffic, view protocol statistics, and export the currently displayed records without saving packet payloads.
+PacketAnalyzerWeb captures IP traffic visible to a local Scapy process and streams packet metadata to a React dashboard over WebSockets. Discover devices on the directly connected local IPv4 subnet, inspect recent traffic, view protocol statistics, and export displayed records without saving packet payloads.
 
-**Current release:** 1.0.0 · [User guide](docs/USER_GUIDE.md) · [Changelog](CHANGELOG.md) · [MIT License](LICENSE)
+**Project version:** 1.1.0 · [User guide](docs/USER_GUIDE.md) · [Changelog](CHANGELOG.md) · [Component licenses](LICENSE)
 
 > **Authorized use only.** Capture traffic only on systems and networks you own or are explicitly authorized to monitor. Packet metadata can still contain sensitive information.
 
@@ -19,13 +18,17 @@ PacketAnalyzerWeb captures IP traffic visible to a local Scapy process and strea
 - [How packet capture works](#how-packet-capture-works)
 - [WebSocket streaming and history](#websocket-streaming-and-history)
 - [Packet analysis](#packet-analysis)
-- [Statistics and charts](#statistics-and-charts)
+- [Active connections](#active-connections)
+- [Statistics, charts, and network insights](#statistics-charts-and-network-insights)
+- [Device discovery](#device-discovery)
 - [Screenshots](#screenshots)
 - [Repository layout](#repository-layout)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Windows setup](#windows-setup)
+- [Desktop mode](#desktop-mode)
 - [Linux setup](#linux-setup)
+- [Production mode](#production-mode)
 - [Docker Compose](#docker-compose)
 - [Configuration](#configuration)
 - [Tests and build](#tests-and-build)
@@ -40,10 +43,11 @@ PacketAnalyzerWeb captures IP traffic visible to a local Scapy process and strea
 
 ## Project overview
 
-The project has two runtime services:
+The project has three deployment pieces:
 
-1. A **FastAPI backend** uses Scapy to observe packets on a selected interface, extracts a compact metadata record, and keeps up to 500 records in process memory.
-2. A **React + TypeScript frontend** connects to the backend over WebSocket, displays the stream, and calculates client-side statistics and charts.
+1. A **FastAPI backend** uses Scapy to observe packets on a selected interface, extracts compact metadata, keeps up to 500 records in process memory, and merges bounded local ARP discovery with passive traffic/name observations.
+2. A **React + TypeScript frontend** connects over WebSocket, displays the stream, and calculates retained-window statistics and charts. The backend provides live five-second bandwidth and packet-rate metrics. In production, FastAPI serves the built frontend so only one service is needed; development mode uses Vite separately.
+3. An optional **Tauri desktop shell** starts a bundled FastAPI sidecar on a loopback-only random port and shows the existing web UI in a native Windows window. It does not open a browser, and the standalone web deployment remains available.
 
 Packet payloads are not stored, sent to the browser, or included in JSON exports. This is a learning and monitoring dashboard, not a replacement for Wireshark, an IDS, a firewall, or a forensic capture system.
 
@@ -57,36 +61,63 @@ Packet payloads are not stored, sent to the browser, or included in JSON exports
 - **Details** view with available layers, ports, MAC addresses, and Scapy packet summary.
 - Statistics for total packets, TCP, UDP, ICMP, and unique active source IPs.
 - Packets-per-minute and protocol-distribution charts.
+- ARP discovery of devices on the selected interface's directly connected local IPv4 subnet, capped at 4096 addresses.
+- Merged device observations from local-interface data, ARP responses, the operating-system neighbor cache, captured traffic, DNS/mDNS answers, and passive NetBIOS node-status responses.
+- Device discovery diagnostics for selected interface, local IP, CIDR, gateway, target range/count, ARP replies, and passive/DNS/mDNS/NetBIOS discovery counts.
+- Device IP/MAC, asynchronous reverse-DNS hostname, locally looked-up vendor, Online/Offline state, and last-seen time.
+- Heuristic categories for computers, mobile devices, network devices, printers, IoT, and unknown devices, with inferred gateway/router/access-point/managed-switch roles.
+- Category tabs and per-device discovery-source labels, including ARP, local ARP cache, gateway, passive traffic, DNS, mDNS, NetBIOS, and reverse DNS.
+- English and Arabic interface localization with right-to-left layout support.
+- Hostname enrichment from observed local DNS A/AAAA answers and reverse DNS, with retry after temporary lookup failures.
+- Total, online, and offline device cards; top talkers by source packet count; DNS query/response details and address answers.
+- Bidirectional TCP/UDP flow view with endpoints, packet/byte counts, idle expiry, and recent TCP FIN/RST handling.
+- Live download/upload rates and packets per second, computed as five-second rolling averages.
+- Automatic device refresh every 60 seconds and a manual **Refresh Devices** control.
 - **Clear Packets**, **Pause Capture**, **Resume Capture**, and filtered **Export JSON** controls.
 - Capture worker retry and backend logging when capture exits or raises an error.
+- Windows `start.bat` one-command startup and FastAPI production hosting for built frontend assets.
+- Optional Tauri desktop deployment for Windows 10/11 with a native window, application icon, About/version dialog, system tray, and Start with Windows toggle.
+- Windows NSIS installer and portable desktop build support.
 - Responsive interface, loading indicator, and empty-state guidance.
-- Docker Compose configuration for local development.
+- Docker configuration retained for compatibility review.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
     NIC["Authorized network interface"] -->|visible frames| SCAPY["Scapy PacketSniffer"]
-    SCAPY -->|metadata only| WORKER["Capture worker thread"]
+    SCAPY -->|metadata, DNS questions and address answers| WORKER["Capture worker thread"]
     WORKER -->|thread-safe handoff| MANAGER["FastAPI WebSocketManager"]
     MANAGER -->|latest 500 in memory| HISTORY["Packet history"]
     MANAGER -->|per-client async queue| WS["WebSocket /ws/packets"]
     WS <-->|JSON packets and controls| CLIENT["React + TypeScript dashboard"]
+    MANAGER -->|5-second rate buckets| METRICS["Live bandwidth and packet rates"]
+    METRICS -->|live_stats messages| WS
+    NIC -->|directly connected subnet only| ARP["Scapy ARP discovery"]
+    NIC --> CACHE["Local OS neighbor cache"]
+    SCAPY -->|observed local traffic and DNS/mDNS/NBNS| PASSIVE["Passive device and name discovery"]
+    ARP --> MERGE["Merged device state and diagnostics"]
+    CACHE --> MERGE
+    PASSIVE --> MERGE
+    MERGE -->|device snapshot and diagnostics| API["REST /api/devices"]
+    CLIENT <-->|device refresh| API
     CLIENT --> TABLE["Packet table and filters"]
     CLIENT --> INSPECT["Analyze and Details panels"]
-    CLIENT --> STATS["Statistics and charts"]
+    CLIENT --> FLOWS["Observed active TCP/UDP flows"]
+    CLIENT --> STATS["Statistics, charts, DNS, and network insights"]
     CLIENT --> EXPORT["JSON download"]
+    DIST["Built frontend assets"] -->|production| CLIENT
 ```
 
-`/health` reports backend status. Packet capture starts when a WebSocket client connects; the capture thread is stopped during application shutdown. The history is process-local and is not backed by a database.
+`/health` reports backend status. Packet capture starts when a WebSocket client connects; the capture thread is stopped during application shutdown. `GET /api/devices` returns the last discovery snapshot, `POST /api/devices/scan` refreshes it, and `GET /api/devices/diagnostics` reports the latest scan scope and warnings. Packet history and the device cache are process-local and are not backed by a database.
 
 ## How packet capture works
 
 1. The backend constructs a Scapy `PacketSniffer`. `SNIFF_INTERFACE` selects an interface; an empty value lets Scapy use its default.
 2. When the first dashboard WebSocket connects, the manager starts a daemon capture thread if one is not already running.
 3. Scapy calls the packet handler with `store=False` and a short timeout. The handler ignores frames without an IPv4 or IPv6 layer.
-4. The sniffer classifies TCP, UDP, ICMP, or OTHER and extracts source/destination IPs, size, timestamp, direction heuristic, layers, available ports/MAC addresses, and a packet summary.
-5. The manager stores the metadata record and broadcasts it to connected clients. If capture exits unexpectedly, the manager logs the event and retries.
+4. The sniffer classifies TCP, UDP, ICMP, or OTHER and extracts source/destination IPs, size, timestamp, direction heuristic, layers, available ports/MAC addresses, TCP flags, and a packet summary. DNS question names and query types are extracted; DNS responses may include A/AAAA address answers. It does not retain payload bytes.
+5. The manager stores the metadata record, updates short-lived rate buckets, and broadcasts it to connected clients. If capture exits unexpectedly, the manager logs the event and retries.
 
 The packet summary is metadata generated by Scapy; it is **not** a byte-for-byte capture and does not include payload data. Packet size reflects the observed Scapy packet length.
 
@@ -110,6 +141,7 @@ The backend sends JSON messages of these types:
 | --- | --- |
 | `capture_status` | Current pause state, stream ID, total packet count, and latest packet ID. |
 | `packet` | One packet metadata record. |
+| `live_stats` | Five-second rolling averages for inbound bytes/s, outbound bytes/s, and packets/s, sent every second. |
 | `cleared` | Confirms a clear operation and identifies the stream cutoff. |
 
 ## Packet analysis
@@ -121,19 +153,96 @@ Each packet row has **Analyze** and **Details** actions:
 
 The analyzer does not decode application payloads or determine whether a packet is malicious.
 
-## Statistics and charts
+## Active connections
 
-All protocol statistics and charts use the latest retained client-side records (up to 500):
+Open **Connections** to see bidirectional TCP/UDP flows found in retained packet metadata. The endpoint pair is canonicalized, so packets in both directions contribute to the same flow. Each row shows protocol, endpoints and ports, packet count, bytes, and last-seen time. Flows expire after 60 seconds without observed packets; a latest TCP FIN or RST marks that flow closed.
+
+This is an **observed-flow view**, not an operating-system socket inventory or proof that a TCP handshake completed. It is derived from the latest 500 retained packets, so very high traffic can evict flow evidence before the 60-second timeout.
+
+## Statistics, charts, and network insights
+
+Packet counts and charts use the latest retained client-side records (up to 500):
 
 - **Total packets** counts packets since the last clear, not just the current 500-record window.
 - **TCP**, **UDP**, and **ICMP** cards count those protocols in the retained window.
 - **Active source IPs** is the number of unique source IP addresses in the retained window.
 - **Packets per minute** shows ten recent minute buckets based on packet timestamps.
 - **Protocol distribution** displays TCP, UDP, ICMP, and OTHER from the retained window.
+- **Device statistics** show discovered, online, and offline devices, plus the busiest source IP from the retained packet window.
+- **Top network devices** ranks the five most frequent source IPs and shows each source's share of retained packets. This is a source-packet count, not byte volume.
+- **Recent domains** combines observed DNS questions and responses, showing query types and up to the captured A/AAAA answers. DNS-over-HTTPS, DNS-over-TLS, and other encrypted DNS names are not decoded.
+
+The **Download rate**, **Upload rate**, and **Packets per second** cards show backend-computed five-second rolling averages refreshed every second. Download/upload use the existing private-IP direction heuristic and include only packets classified as inbound/outbound; local or external-to-external packets are excluded from those two byte rates. Packet rate includes all captured IP packets. Rates are process-local and return to zero after traffic stops.
 
 Filtering the table does not change the statistics or charts. JSON export does respect the selected table filter.
 
+## Device discovery
+
+PacketAnalyzerWeb combines active discovery, passive network
+observations, and operating-system neighbor information.
+
+### Discovery sources
+
+- ARP and ICMP observations.
+- Operating-system neighbor cache and default gateway.
+- Passive network traffic and DHCP observations.
+- DNS, mDNS, NetBIOS, LLMNR, and reverse DNS.
+- Optional active mDNS discovery.
+- Observed DNS-SD and SSDP service evidence.
+
+Local IPv4 discovery supports subnets containing up to
+4096 addresses, subject to network scope restrictions.
+Local ARP requests are processed in batches of 256.
+
+### Authorized custom scans
+
+Custom scans support up to 4096 unique authorized targets
+across at most 16 range entries per job.
+
+Same Layer 2 mode uses ARP for directly connected targets.
+Routed Network mode supports ICMP-based discovery.
+
+Use these features only on explicitly authorized networks.
+
+### Device identification
+
+Device records may include IP addresses, MAC addresses,
+hostnames, vendors, discovery sources, inferred categories,
+network roles, last-seen timestamps, and device status.
+
+MAC-only observations and identity conflict handling
+are supported.
+
+Device classification is heuristic. Unknown manufacturers
+and device categories are expected in some cases.
+
+### DHCP and service discovery
+
+The application supports passive DHCP server observations,
+active DHCP discovery, Windows DHCP configuration information,
+and bounded DNS-SD and SSDP service evidence processing.
+
+Service evidence uses a 300-second observation lifetime.
+
+### Preferences and exports
+
+Language, theme, and saved scan ranges are stored locally.
+
+Windows preferences location:
+
+`%APPDATA%/PacketAnalyzerWeb/preferences.json`
+
+Up to 128 scan-range preferences can be stored.
+Per-job scan limits remain unchanged.
+
+Device records can be exported in CSV and JSON formats.
+Packet metadata can be exported in JSON format.
+
+Exports may contain sensitive network information.
+
 ## Screenshots
+
+Illustrative screenshots from earlier interface revisions using sample network data. The current interface may differ.
 
 ### Dashboard
 
@@ -147,28 +256,45 @@ Filtering the table does not change the statistics or charts. JSON export does r
 
 ![Packets-per-minute and protocol-distribution charts using sample traffic](docs/screenshots/traffic-charts.png)
 
-<!-- Screenshot placeholder: add an updated mobile layout or short demo recording here when available. -->
+### Device discovery
+
+![Devices page showing synthetic private-range examples, vendor and hostname fields, online status, and last-seen time](docs/screenshots/devices.png)
 
 ## Repository layout
 
 ```text
 PacketAnalyzerWeb/
 ├── backend/
-│   ├── app/                 # FastAPI app, Scapy capture, packet models, WebSocket manager
+│   ├── app/
+│   │   ├── device_discovery.py
+│   │   ├── main.py
+│   │   ├── models.py
+│   │   ├── packet_sniffer.py
+│   │   └── websocket_manager.py
 │   ├── tests/               # Backend unit tests
+│   ├── desktop_entry.py     # PyInstaller API entry point for desktop mode
+│   ├── Dockerfile           # Builds frontend and serves it from FastAPI
 │   ├── .env.example         # Optional capture interface setting
-│   └── requirements.txt
+│   ├── requirements.txt
+│   └── requirements-desktop.txt
 ├── frontend/
+│   ├── Dockerfile           # Optional Vite development container
 │   ├── src/
-│   │   ├── components/      # Packet inspector, table, statistics, charts
-│   │   ├── pages/           # Dashboard
-│   │   └── services/        # WebSocket client
+│   │   ├── components/      # Packet inspector, insights, live rates, statistics, charts
+│   │   ├── pages/           # Overview, Devices, and Connections
+│   │   ├── services/        # WebSocket, device API, and flow derivation
+│   │   └── i18n.tsx         # English/Arabic strings and RTL language state
 │   ├── package.json
-│   └── package-lock.json
+│   ├── package-lock.json
+│   └── src-tauri/           # Tauri window, tray, icon, and Windows bundle settings
 ├── docs/
-│   ├── screenshots/
+│   ├── screenshots/         # Dashboard, packet analysis, charts, and devices
 │   └── USER_GUIDE.md
+├── tools/
+│   └── build-desktop.ps1    # Builds the bundled FastAPI sidecar and Tauri target
 ├── docker-compose.yml
+├── start.bat
+├── .dockerignore
 ├── CHANGELOG.md
 ├── LICENSE
 └── README.md
@@ -180,16 +306,17 @@ PacketAnalyzerWeb/
 - Node.js 20 or later and npm.
 - Scapy capture support and permission to capture on the selected interface.
 - Windows: Npcap installed and available to Scapy.
-- Optional: Docker Engine/Desktop with the Docker Compose plugin.
+- Docker deployment is experimental and not currently validated.
 
 ## Installation
 
-For native development, start the backend and frontend in separate terminals. The frontend defaults to the backend at port 8000 on the same host.
+For a one-command Windows startup, run `start.bat` from the repository root. It prepares dependencies if needed, builds the frontend, starts FastAPI, waits for `/health`, and opens the production dashboard at <http://127.0.0.1:8000>. Native development uses separate backend and Vite terminals.
 
 ### Windows setup
 
 1. Install Python 3.10+ and Node.js 20+. Install the current Npcap release if capturing on Windows.
-2. Open PowerShell in the repository root, then prepare the backend:
+2. For regular use, double-click `start.bat` (or run it from Command Prompt). It creates `backend\.venv` and installs dependencies as needed, builds the frontend, starts FastAPI, waits for health, and opens the production dashboard.
+3. For development, open PowerShell in the repository root and prepare the backend:
 
    ```powershell
    Set-Location .\backend
@@ -198,14 +325,14 @@ For native development, start the backend and frontend in separate terminals. Th
    Copy-Item .env.example .env
    ```
 
-3. Edit `backend\.env` and set `SNIFF_INTERFACE` to a Scapy-recognized adapter name if the default interface is not appropriate. Leave it empty to use Scapy's default.
-4. Start the backend. Run the terminal elevated only if your adapter/Scapy setup requires administrator privileges:
+4. Edit `backend\.env` and set `SNIFF_INTERFACE` to a Scapy-recognized adapter name if the default interface is not appropriate. Leave it empty to use Scapy's default.
+5. Start the backend. Run the terminal elevated only if your adapter/Scapy setup requires administrator privileges:
 
    ```powershell
    .\.venv\Scripts\uvicorn.exe app.main:app --reload
    ```
 
-5. In a second PowerShell terminal, from the repository root, install and start the frontend:
+6. In a second PowerShell terminal, from the repository root, install and start the frontend:
 
    ```powershell
    Set-Location .\frontend
@@ -213,9 +340,28 @@ For native development, start the backend and frontend in separate terminals. Th
    npm run dev
    ```
 
-6. Open <http://localhost:5173>. Check the backend at <http://localhost:8000/health>.
+7. Open <http://localhost:5173>. The Vite proxy forwards API and WebSocket traffic to port 8000.
 
 If PowerShell cannot find or capture from an adapter, confirm Npcap is installed, check the exact interface name Scapy sees, and try an elevated backend terminal. Do not run the frontend as administrator unless there is a separate need.
+
+### Desktop mode
+
+The desktop target is an additional local deployment option. Docker compatibility remains unvalidated.
+
+To build on Windows 10 or 11, install Node.js 20+, Python 3.12, Rust stable (Rust 1.94+ is required by the current autostart plugin), Microsoft C++ Build Tools with the MSVC toolchain and Windows SDK, and WebView2 Runtime. Install Npcap in WinPcap API-compatible mode for packet capture.
+
+From the repository root, run:
+
+```powershell
+npm --prefix frontend ci
+npm --prefix frontend run desktop:dev
+```
+
+For a release build, run `npm --prefix frontend run desktop:build`. This packages the frontend and FastAPI backend together and creates a Windows NSIS installer under `frontend/src-tauri/target/release/bundle/nsis/`. The portable desktop build uses the `PacketAnalyzerWeb.exe` launcher; it extracts the embedded backend to the app's local cache when started.
+
+Launch `PacketAnalyzerWeb.exe` from the installed Start menu entry or portable folder. The app opens in its own desktop window and starts its backend automatically; no browser or separate service startup is needed. Closing the window hides the app to the system tray. Use its tray menu to reopen it, open **About** (including version), toggle **Start with Windows**, or quit and stop the backend. The installer embeds the WebView2 bootstrapper; an active Npcap installation is still required for packet capture.
+
+If a specific capture adapter is needed, create `%APPDATA%\PacketAnalyzerWeb\.env` and set `SNIFF_INTERFACE` to the Scapy interface name. The desktop backend reads this per-user configuration; it does not bundle the development `.env` file.
 
 ### Linux setup
 
@@ -255,28 +401,38 @@ If PowerShell cannot find or capture from an adapter, confirm Npcap is installed
 
 Prefer granting only the required capture capability to the backend process over running unrelated services with elevated privileges.
 
+### Production mode
+
+Build the static frontend once and run FastAPI as the single application service. Run these commands from the repository root after installing the dependencies:
+
+```bash
+npm --prefix frontend ci
+npm --prefix frontend run build
+cd backend
+FRONTEND_DIST="$(pwd)/../frontend/dist" .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+Open <http://localhost:8000>. FastAPI serves the built React files, REST API, and WebSocket on the same origin. On Windows, `start.bat` performs these steps automatically.
+
 ### Docker Compose
 
-From the repository root:
+Docker configuration is retained for compatibility review.
 
-```bash
-docker compose up --build
-```
+Compatibility with the current loopback-only security
+middleware has not yet been validated.
 
-Open <http://localhost:5173>. To stop the stack, press `Ctrl+C`, then run:
+Do not expose the container API to external networks
+or disable security checks to work around connection failures.
 
-```bash
-docker compose down
-```
-
-To select an interface, create a root `.env` file containing `SNIFF_INTERFACE=<interface-name>` (copy `backend/.env.example` as a starting point), or set the variable in the shell before running Compose. The backend container is granted `NET_RAW` and `NET_ADMIN`; that does not make host interfaces visible inside every container environment. Docker Desktop on Windows/macOS usually captures only traffic visible within the container network namespace. For host traffic, prefer native backend setup or configure a supported Linux network mode and interface.
+Native Windows and desktop deployment are preferred.
 
 ## Configuration
 
 | Variable | Default | Description |
 | --- | --- | --- |
 | `SNIFF_INTERFACE` | Empty | Scapy interface name. Empty delegates interface selection to Scapy. |
-| `VITE_WEBSOCKET_URL` | `ws(s)://<page-host>:8000/ws/packets` | Optional frontend WebSocket endpoint override. |
+| `FRONTEND_DIST` | `<project>/frontend/dist` | Built frontend directory served by FastAPI when it contains `index.html` and `assets/`. |
+| `VITE_WEBSOCKET_URL` | `ws(s)://<page-host>/ws/packets` | Optional frontend WebSocket endpoint override. |
 
 Native backend configuration belongs in `backend/.env` when launching from `backend/`. Docker Compose reads its interpolation variables from the project-root `.env` or the shell environment. Do not commit local `.env` files.
 
@@ -285,7 +441,7 @@ Native backend configuration belongs in `backend/.env` when launching from `back
 Backend tests (run from `backend/`):
 
 ```bash
-python -m unittest discover -v
+python -m unittest discover -s tests -v
 ```
 
 Frontend production build and TypeScript check (run from `frontend/`):
@@ -295,7 +451,7 @@ npm ci
 npm run build
 ```
 
-The backend health endpoint is `GET /health`. It reports service status and whether capture has started or is paused; capture starts when a WebSocket client first connects.
+The backend health endpoint is `GET /health`. It reports service status and whether capture has started or is paused; capture starts when a WebSocket client first connects. Device routes are `GET /api/devices`, `POST /api/devices/scan`, and `GET /api/devices/diagnostics`.
 
 ## Troubleshooting
 
@@ -312,7 +468,22 @@ The backend health endpoint is `GET /health`. It reports service status and whet
 - Confirm Scapy can access the selected interface and has the necessary privileges.
 - Check `SNIFF_INTERFACE`; use an interface name Scapy recognizes or leave it empty to use the default.
 - The sniffer records IPv4 and IPv6 packets. It ignores frames without an IP layer.
-- With Docker, confirm the container network namespace can see the traffic you want to monitor.
+- Docker compatibility with local-access security checks remains unvalidated.
+
+### Device discovery fails or shows no devices
+
+- Check backend permissions and confirm Scapy can access the selected interface; ARP discovery may require elevated/raw-socket privileges.
+- Set `SNIFF_INTERFACE` to the authorized adapter connected to the LAN. An empty value selects the default IPv4 route interface.
+- Active IPv4 ARP scanning is limited to a directly connected private/link-local subnet of at most 4096 addresses. Larger networks and interfaces without a directly connected IPv4 subnet are rejected.
+- Passive discovery uses observed in-scope traffic, DNS/mDNS answers, and NetBIOS node-status responses; packet capture must be running to learn these.
+- A scan can return no ARP peers if devices are offline, isolated by Wi-Fi client isolation, or do not answer ARP. The Devices diagnostics panel shows the scan range, response count, and common permission/isolation warnings.
+- Hostname resolution depends on reverse-DNS records or observed DNS/mDNS/NetBIOS responses and can remain blank. Vendor information comes from Scapy's local OUI database.
+
+### Desktop application does not start
+
+- On a packaged install, confirm WebView2 Runtime is present and that Windows Defender or another security product has not quarantined the executable.
+- Packet capture still requires a working Npcap installation. To choose a non-default interface, set `SNIFF_INTERFACE` in `%APPDATA%\PacketAnalyzerWeb\.env`.
+- When building from source, verify the Rust toolchain, Rust 1.94+, MSVC C++ Build Tools, and Windows SDK prerequisites in [Desktop mode](#desktop-mode).
 
 ### Backend starts but capture stops or retries
 
@@ -351,22 +522,28 @@ It clears the backend history and resets the total-since-clear count for all con
 
 ## Security notice
 
-- Use only on interfaces and networks for which you have explicit authorization.
-- Packet metadata (addresses, ports, MAC addresses, timestamps, summaries) can be sensitive even though payloads are not collected.
-- There is no authentication, authorization, TLS termination, or tenant isolation in the application. Do not expose the backend or WebSocket to the public internet.
-- The Compose file publishes ports 8000 and 5173. Use host firewall rules and trusted networks; these mappings may be reachable beyond localhost depending on your Docker/host configuration.
-- Capture permissions are powerful. Grant them only to the backend process and follow local policy.
+- Monitor only networks you own or are authorized to inspect.
+- The backend validates local client addresses, Host headers,
+  and Origin headers for HTTP and WebSocket connections.
+- The desktop backend binds to 127.0.0.1 only.
+- Local access validation does not replace authentication.
+- Do not expose the API or development server externally.
+- Network metadata and exported records may be sensitive.
+- Reverse DNS uses the operating system's configured resolver.
+- Saved preferences may contain private network ranges.
+- Grant capture privileges only where required.
+- Docker and development proxy compatibility require review.
 
 ## Roadmap
 
-Possible future work (not currently implemented):
+Possible future improvements include:
 
-- Authenticated access and configurable bind/TLS deployment guidance.
-- Durable, configurable packet history and retention policies.
-- Interface selection and capture status controls in the UI.
-- Additional protocol filters, search, and table sorting.
-- Optional PCAP import/export with clear payload/privacy controls.
-- Automated browser tests and a containerized CI release workflow.
+- Improved manufacturer and device-category recognition.
+- Extended service-evidence expiry testing.
+- Extended multi-network and long-duration testing.
+- Additional frontend and integration tests.
+- Docker and development proxy compatibility validation.
+- Improved diagnostics and deployment documentation.
 
 ## Contributing
 
@@ -374,7 +551,7 @@ Contributions and bug reports are welcome. Before opening a pull request:
 
 1. Open an issue describing the problem or proposed change; keep changes focused.
 2. Do not include packet captures, secrets, private addresses from real environments, or other sensitive material in commits or screenshots. Use synthetic/documentation addresses for examples.
-3. Run backend tests from `backend/` with `python -m unittest discover -v`.
+3. Run backend tests from `backend/` with `python -m unittest discover -s tests -v`.
 4. Run `npm ci` and `npm run build` from `frontend/`.
 5. Update the README, user guide, and changelog when behavior or setup changes.
 6. Explain platform-specific capture requirements and manually verified limitations.
@@ -386,15 +563,53 @@ Keep changes consistent with the existing Python and TypeScript patterns. Securi
 - History is in-memory only and is lost when the backend process restarts.
 - Capture sees only traffic available to the configured interface and process permissions.
 - Direction is a private-IP heuristic and may not reflect actual network routing.
+- Active flows use the latest 500 packets and expire after one minute idle; they are not OS socket data.
+- Bandwidth direction depends on private-IP classification; local and external packets are not included in download/upload rates.
+- DNS monitoring only sees plaintext DNS questions and captured A/AAAA answers.
 - No payload inspection, threat detection, GeoIP, or authentication is provided.
 - Docker Desktop on Windows/macOS may not expose host traffic to the backend container.
 
 ## Release notes
 
-### 1.0.0 — 2026-12-08
+### 1.1.0
 
-The initial release provides live metadata streaming, bounded reconnect history, packet inspection, protocol statistics and charts, and controls to pause, resume, clear, and export the displayed records. See the [changelog](CHANGELOG.md) for details.
+Expanded network discovery, DHCP observations, service
+evidence, device classification, local preferences,
+exports, local-access security, and Windows desktop support.
+
+Internal Windows acceptance: December 9, 2026.
+
+Recorded internal acceptance results:
+
+- Backend automated tests: 289/289 passed.
+- Installation acceptance: 11/11 passed.
+- About verification: 7/7 passed.
+- Packet stress test: 100,000 packets passed.
+- Office network discovery and normal quit: passed.
+- Arabic/English and light/dark interface modes: passed.
+
+These are internal results, not independent certification.
+
+Extended testing and third-party distribution review
+remain pending.
+
+### 1.0.0
+
+Initial packet metadata monitoring, protocol statistics,
+packet inspection, charts, and capture controls.
+
+See [CHANGELOG.md](CHANGELOG.md) for details.
 
 ## License
 
-Distributed under the [MIT License](LICENSE). See [CHANGELOG.md](CHANGELOG.md) for release history and [docs/USER_GUIDE.md](docs/USER_GUIDE.md) for step-by-step dashboard instructions.
+PacketAnalyzerWeb uses component-specific licensing:
+
+- [Backend: GPL-2.0-only](backend/LICENSE).
+- [Frontend and Tauri: MIT](frontend/LICENSE).
+- [Other original project files: MIT](LICENSES/MIT.txt).
+
+See [LICENSE](LICENSE) and
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Third-party components retain their original licenses.
+Binary redistribution remains under review.

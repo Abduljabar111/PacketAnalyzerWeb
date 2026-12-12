@@ -1,23 +1,14 @@
 services:
   backend:
     build:
-      context: ./backend
+      context: .
+      dockerfile: backend/Dockerfile
     environment:
       SNIFF_INTERFACE: ${SNIFF_INTERFACE:-}
+      FRONTEND_DIST: /app/frontend/dist
     ports:
       - "8000:8000"
     cap_add:
       - NET_RAW
       - NET_ADMIN
-    restart: unless-stopped
-
-  frontend:
-    build:
-      context: ./frontend
-    ports:
-      - "5173:5173"
-    environment:
-      VITE_WEBSOCKET_URL: ws://localhost:8000/ws/packets
-    depends_on:
-      - backend
     restart: unless-stopped

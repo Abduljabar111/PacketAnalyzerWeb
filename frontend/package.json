@@ -1,12 +1,15 @@
 {
   "name": "packet-analyzer-web",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "tauri": "tauri",
+    "desktop:dev": "powershell -NoProfile -ExecutionPolicy Bypass -File ../tools/build-desktop.ps1 -Mode dev",
+    "desktop:build": "powershell -NoProfile -ExecutionPolicy Bypass -File ../tools/build-desktop.ps1 -Mode build"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^4.3.4",
@@ -15,6 +18,7 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "autoprefixer": "^10.4.20",
